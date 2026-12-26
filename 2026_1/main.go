@@ -28,6 +28,11 @@ func main() {
 		result *= v
 	}
 	fmt.Println(result)
+	result = 1
+	for _, v := range sortedItemsByCount[len(sortedItemsByCount)-3:] {
+		result *= v
+	}
+	fmt.Println(result)
 }
 
 func sortItemsByCount(countedItems map[int]int) []int {
