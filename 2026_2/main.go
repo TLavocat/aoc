@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"sort"
 )
 
 func main() {
@@ -17,6 +18,19 @@ func main() {
 	}
 	pattern := []rune{'r', 'o', 'y', 'g', 'b', 'v'}
 	program := fileContent[0]
+	movementSum := programDistance(program, pattern)
+	fmt.Printf("base distance: %d\n", movementSum)
+	items := countItems(program)
+	program, err = reorgToMaximizeDistance(items, pattern)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("reorg program: %s\n", program)
+	movementSum = programDistance(program, pattern)
+	fmt.Printf("reorg distance: %d\n", movementSum)
+}
+
+func programDistance(program string, pattern []rune) int {
 	movementSum := 0
 	prevPosition := 'r'
 	for _, instruction := range program {
@@ -27,7 +41,81 @@ func main() {
 		movementSum += movement
 		prevPosition = instruction
 	}
-	fmt.Println(movementSum)
+	return movementSum
+}
+
+func reorgToMaximizeDistance(itemsBudget map[rune]int, pattern []rune) (string, error) {
+	prevPosition := 'r'
+	foundCandidate := true
+	ret := ""
+	for foundCandidate {
+		foundCandidate = false
+		distancesFromPosition, err := distanceScores(prevPosition, pattern)
+		if err != nil {
+			return "", err
+		}
+		sortedDistances := sortItemsByCount(distancesFromPosition)
+		for _, nextBestCandidate := range sortedDistances {
+			bestCandidateBudget := itemsBudget[nextBestCandidate]
+			if bestCandidateBudget > 0 {
+				itemsBudget[nextBestCandidate] = bestCandidateBudget - 1
+				prevPosition = nextBestCandidate
+				ret = fmt.Sprintf("%s%c", ret, nextBestCandidate)
+				foundCandidate = true
+				break
+			}
+		}
+	}
+	return ret, nil
+}
+
+func countItems(allItems string) map[rune]int {
+	countedItems := make(map[rune]int)
+	for _, v := range allItems {
+		_, vInMap := countedItems[v]
+		if vInMap {
+			countedItems[v] = countedItems[v] + 1
+		} else {
+			countedItems[v] = 1
+		}
+	}
+	return countedItems
+}
+
+func sortItemsByCount[k comparable](countedItems map[k]int) []k {
+	items := make([]k, 0, len(countedItems))
+	for k := range countedItems {
+		items = append(items, k)
+	}
+	sort.Slice(items, func(i int, j int) bool {
+		return countedItems[items[i]] > countedItems[items[j]]
+	})
+	return items
+}
+
+func distanceScores(current rune, pattern []rune) (map[rune]int, error) {
+	currentPos, err := search(current, pattern)
+	if err != nil {
+		return nil, err
+	}
+	baseScore := len(pattern)
+	ret := make(map[rune]int)
+	for _, rune := range pattern {
+		runePos, err := search(rune, pattern)
+		if err != nil {
+			return nil, err
+		}
+		distanceFromPosToRune := runePos - currentPos
+		if runePos < currentPos {
+			distanceFromPosToRune = runePos + baseScore - currentPos
+		}
+		if distanceFromPosToRune == 0 {
+			ret[rune] = baseScore
+		} else {
+			ret[rune] = distanceFromPosToRune
+		}
+	}
+	return ret, nil
 }
 
 func next(current rune, pattern []rune, wanted rune) (int, error) {
